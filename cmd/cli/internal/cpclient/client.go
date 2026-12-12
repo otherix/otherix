@@ -108,7 +108,7 @@ func buildHTTPClient(opts Options) (*http.Client, error) {
 	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
 	switch {
 	case opts.InsecureSkipVerify:
-		tlsCfg.InsecureSkipVerify = true
+		tlsCfg.InsecureSkipVerify = true //nolint:gosec // G402: explicit operator opt-in (insecure-skip-tls-verify), kubectl-style.
 	case len(opts.CACertPEM) > 0:
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(opts.CACertPEM) {
@@ -203,7 +203,7 @@ func (c *Client) do(req *http.Request) (int, []byte, error) {
 // splits it out before url.JoinPath to keep the question mark unescaped.
 func (c *Client) newRequest(ctx context.Context, method, path string, body any) (*http.Request, error) {
 	cleanPath, rawQuery := splitQuery(path)
-	u, err := url.JoinPath(c.baseURL, cleanPath)
+	u, err := url.JoinPath(c.baseURL, cleanPath) //nolint:gosec // G125: operator-built path sent with the operator's own token; a crafted segment reaches nothing that token cannot already call.
 	if err != nil {
 		return nil, fmt.Errorf("cpclient: join path %q: %v", path, err)
 	}

@@ -210,7 +210,7 @@ func (c *Client) PostVMCreate(
 func (c *Client) VM(ctx context.Context, endpoint string, vmName string) (AgentVM, error) {
 	var zero AgentVM
 
-	target, _ := url.JoinPath(endpoint, "/v1/vms/"+vmName)
+	target, _ := url.JoinPath(endpoint, "/v1/vms/"+url.PathEscape(vmName))
 	req, err := newRequest(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return zero, err
@@ -282,7 +282,7 @@ func (c *Client) postVMLifecycle(
 	endpoint, action, vmName, idempotencyKey string,
 ) (AgentVM, error) {
 	var zero AgentVM
-	target, _ := url.JoinPath(endpoint, "/v1/vms/"+vmName+"/"+action)
+	target, _ := url.JoinPath(endpoint, "/v1/vms/"+url.PathEscape(vmName)+"/"+url.PathEscape(action))
 	req, err := newRequest(ctx, http.MethodPost, target, nil)
 	if err != nil {
 		return zero, err
@@ -368,7 +368,7 @@ func (c *Client) IssueConsoleToken(
 	if err != nil {
 		return zero, fmt.Errorf("agentclient: encode IssueConsoleTokenRequest: %v", err)
 	}
-	target, _ := url.JoinPath(endpoint, "/v1/vms/"+vmName+"/console-token")
+	target, _ := url.JoinPath(endpoint, "/v1/vms/"+url.PathEscape(vmName)+"/console-token")
 	req, err := newRequest(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		return zero, err
@@ -397,7 +397,7 @@ func (c *Client) postVMLifecycleAsync(
 	ctx context.Context,
 	endpoint, action, vmName, idempotencyKey string,
 ) (uuid.UUID, error) {
-	target, _ := url.JoinPath(endpoint, "/v1/vms/"+vmName+"/"+action)
+	target, _ := url.JoinPath(endpoint, "/v1/vms/"+url.PathEscape(vmName)+"/"+url.PathEscape(action))
 	req, err := newRequest(ctx, http.MethodPost, target, nil)
 	if err != nil {
 		return uuid.Nil, err
@@ -433,7 +433,7 @@ func (c *Client) DeleteVM(
 	vmName string,
 	idempotencyKey string,
 ) (uuid.UUID, error) {
-	target, _ := url.JoinPath(endpoint, "/v1/vms/"+vmName)
+	target, _ := url.JoinPath(endpoint, "/v1/vms/"+url.PathEscape(vmName))
 	req, err := newRequest(ctx, http.MethodDelete, target, nil)
 	if err != nil {
 		return uuid.Nil, err

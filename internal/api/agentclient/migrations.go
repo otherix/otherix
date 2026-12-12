@@ -39,7 +39,7 @@ func (c *Client) StartIncomingMigration(
 		return zero, fmt.Errorf("agentclient: encode MigrationIncomingRequest: %v", err)
 	}
 
-	target, _ := url.JoinPath(endpoint, "/v1/vms/"+vmName+"/migrations/incoming")
+	target, _ := url.JoinPath(endpoint, "/v1/vms/"+url.PathEscape(vmName)+"/migrations/incoming")
 	httpReq, err := newRequest(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		return zero, err
@@ -77,7 +77,7 @@ func (c *Client) StartOutgoingMigration(
 		return "", fmt.Errorf("agentclient: encode MigrationOutgoingRequest: %v", err)
 	}
 
-	target, _ := url.JoinPath(endpoint, "/v1/vms/"+vmName+"/migrations/outgoing")
+	target, _ := url.JoinPath(endpoint, "/v1/vms/"+url.PathEscape(vmName)+"/migrations/outgoing")
 	httpReq, err := newRequest(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		return "", err
@@ -111,7 +111,7 @@ func (c *Client) GetMigration(
 ) (agentapi.Migration, error) {
 	var zero agentapi.Migration
 
-	target, _ := url.JoinPath(endpoint, "/v1/vms/"+vmName+"/migrations/"+migrationID)
+	target, _ := url.JoinPath(endpoint, "/v1/vms/"+url.PathEscape(vmName)+"/migrations/"+url.PathEscape(migrationID))
 	req, err := newRequest(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return zero, err
@@ -161,7 +161,7 @@ func (c *Client) CancelMigration(
 ) (agentapi.Migration, error) {
 	var zero agentapi.Migration
 
-	target, _ := url.JoinPath(endpoint, "/v1/vms/"+vmName+"/migrations/"+migrationID+"/cancel")
+	target, _ := url.JoinPath(endpoint, "/v1/vms/"+url.PathEscape(vmName)+"/migrations/"+url.PathEscape(migrationID)+"/cancel")
 	req, err := newRequest(ctx, http.MethodPost, target, nil)
 	if err != nil {
 		return zero, err
