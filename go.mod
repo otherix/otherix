@@ -1,6 +1,6 @@
 module github.com/otherix/otherix
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/coder/websocket v1.8.16
@@ -25,8 +25,8 @@ require (
 	go.etcd.io/etcd/client/v3 v3.6.17
 	go.etcd.io/etcd/server/v3 v3.6.17
 	go.uber.org/zap v1.28.0
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.63.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0

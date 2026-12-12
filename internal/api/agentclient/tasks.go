@@ -100,7 +100,7 @@ func (c *Client) getTask(
 	endpoint string,
 	agentTaskID uuid.UUID,
 ) (*agentapi.Task, error) {
-	target, _ := url.JoinPath(endpoint, "/v1/tasks/"+agentTaskID.String())
+	target, _ := url.JoinPath(endpoint, "/v1/tasks/"+url.PathEscape(agentTaskID.String()))
 
 	req, err := newRequest(ctx, http.MethodGet, target, nil)
 	if err != nil {

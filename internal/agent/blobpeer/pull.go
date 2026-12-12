@@ -109,7 +109,7 @@ type PullArgs struct {
 // response (bad token -> 401/403, absent -> 404) returns an error without
 // materializing anything.
 func Pull(ctx context.Context, a PullArgs) error {
-	target, err := url.JoinPath(a.Endpoint, "/blobs/"+a.Digest)
+	target, err := url.JoinPath(a.Endpoint, "/blobs/"+url.PathEscape(a.Digest))
 	if err != nil {
 		return fmt.Errorf("blobpeer: build pull url: %v", err)
 	}
