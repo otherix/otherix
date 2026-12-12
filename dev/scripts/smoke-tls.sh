@@ -84,7 +84,7 @@ i=0
 while (( i < 60 )); do
   if curl -fsSk "$BASE/readyz" >/dev/null 2>&1; then break; fi
   if ! kill -0 "$PID" 2>/dev/null; then fail "api exited early"; fi
-  sleep 0.5; ((i++))
+  sleep 0.5; i=$((i + 1))
 done
 (( i < 60 )) || fail "api not ready over HTTPS in 30s"
 ok "api ready over HTTPS at $BASE"

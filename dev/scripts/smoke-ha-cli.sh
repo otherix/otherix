@@ -117,7 +117,7 @@ wait_ready() { # node, timeout-secs
   while (( i < t*2 )); do
     if curl -fsS "http://127.0.0.1:${API_PORT[$n]}/readyz" >/dev/null 2>&1; then return 0; fi
     if ! kill -0 "${PID[$n]:-0}" 2>/dev/null; then fail "node$n exited early; last log:\n$(tail -8 "$WORK/n$n/log")"; fi
-    sleep 0.5; ((i++))
+    sleep 0.5; i=$((i + 1))
   done
   fail "node$n not ready in ${t}s; last log:\n$(tail -12 "$WORK/n$n/log")"
 }
@@ -139,7 +139,7 @@ wait_voters() { # want, timeout-secs, jwt
     v="$(voter_count 0 "$jwt" 2>/dev/null || echo "?")"
     if [ "$v" = "$want" ]; then return 0; fi
     if (( i % 5 == 0 )); then log "waiting for $want voters (have ${v}); ${i}s/${t}s"; fi
-    sleep 1; ((i++))
+    sleep 1; i=$((i + 1))
   done
   fail "voters reached ${v}, want ${want} within ${t}s; node2 log tail:\n$(tail -15 "$WORK/n2/log" 2>/dev/null)"
 }
