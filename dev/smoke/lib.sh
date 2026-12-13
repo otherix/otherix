@@ -73,24 +73,163 @@ run_on() {
 smoke_handle() { local v="SMOKE_HANDLE_$1"; printf '%s' "${!v}"; }
 smoke_state()  { local v="SMOKE_STATE_$1";  printf '%s' "${!v}"; }
 
-# smoke_restart_agent <1|2|3> - restart the agent on node N the way the platform
-# runs it: systemd on Lima; on Linux, stop it by its pid file and respawn it
-# exactly as dev/scripts/linux-multinode.sh do_start does. Guests and any
-# helper processes it spawned keep running, as under systemd's KillMode=process.
-smoke_restart_agent() {
-    local idx="$1" handle dir pidf agent_bin
+# smoke_agent_yaml <1|2|3> - the agent config file of node N.
+smoke_agent_yaml() {
+    case "${SMOKE_PLATFORM}" in
+        lima)  printf '/etc/otherix/agent.yaml' ;;
+        netns) printf '%s/agent.yaml' "$(smoke_state "$1")" ;;
+    esac
+}
+
+# smoke_agent_cp_url <1|2|3> - the control-plane URL node N's agent dials, read
+# from its config (empty on failure).
+smoke_agent_cp_url() {
+    # shellcheck disable=SC2016  # $2 is an awk field, kept literal on purpose
+    run_on "$(smoke_handle "$1")" sudo awk '/^[ \t]*url:/{gsub(/"/,"",$2); print $2; exit}' \
+        "$(smoke_agent_yaml "$1")" 2>/dev/null
+}
+
+# _smoke_pid_alive PIDFILE - succeed when PIDFILE names a running otherix-agent.
+# The cmdline check keeps a recycled pid from passing for the agent.
+_smoke_pid_alive() {
+    sudo sh -c "p=\$(cat '$1' 2>/dev/null); [ -n \"\$p\" ] && grep -qa otherix-agent /proc/\$p/cmdline 2>/dev/null"
+}
+
+# _smoke_kill_pidfile PIDFILE - stop the process PIDFILE names: SIGTERM, up to
+# 30s for a graceful exit, then SIGKILL. A no-op when it is not running.
+#
+# The netns stack shares the host pid namespace, so a `pkill -f` inside a netns
+# would hit every node's process: always stop a node's process by its pid.
+_smoke_kill_pidfile() {
+    _smoke_pid_alive "$1" || return 0
+    sudo sh -c "p=\$(cat '$1'); kill \"\$p\" 2>/dev/null; \
+      for _ in \$(seq 1 60); do kill -0 \"\$p\" 2>/dev/null || exit 0; sleep 0.5; done; kill -9 \"\$p\" 2>/dev/null; true"
+}
+
+# smoke_stop_agent / smoke_start_agent / smoke_restart_agent <1|2|3> - control the
+# agent on node N the way the platform runs it: systemd on Lima; on Linux, stop
+# it by its pid file and respawn it exactly as dev/scripts/linux-multinode.sh
+# do_start does. Guests and any helper processes it spawned keep running, as
+# under systemd's KillMode=process. Start is a no-op when the agent already runs.
+smoke_stop_agent() {
+    case "${SMOKE_PLATFORM}" in
+        lima)  run_on "$(smoke_handle "$1")" sudo systemctl stop otherix-agent ;;
+        netns) _smoke_kill_pidfile "$(smoke_state "$1")/agent.pid" ;;
+    esac
+}
+
+smoke_start_agent() {
+    local idx="$1" handle dir agent_bin
     handle="$(smoke_handle "$idx")"
     case "${SMOKE_PLATFORM}" in
-        lima) run_on "$handle" sudo systemctl restart otherix-agent ;;
+        lima) run_on "$handle" sudo systemctl start otherix-agent ;;
         netns)
-            dir="$(smoke_state "$idx")"; pidf="${dir}/agent.pid"
+            dir="$(smoke_state "$idx")"
+            _smoke_pid_alive "${dir}/agent.pid" && return 0
             agent_bin="$(pwd)/bin/otherix-agent"
-            sudo sh -c "p=\$(cat '${pidf}' 2>/dev/null); [ -n \"\$p\" ] || exit 0; kill \"\$p\" 2>/dev/null; \
-              for _ in \$(seq 1 60); do kill -0 \"\$p\" 2>/dev/null || exit 0; sleep 0.5; done; kill -9 \"\$p\" 2>/dev/null; true"
             sudo sh -c "nohup ip netns exec '${handle}' unshare --mount --propagation private \
               sh -c \"mount --bind '${dir}/pools' /var/lib/otherix/pools && exec '${agent_bin}' serve --config '${dir}/agent.yaml'\" \
-              > '${dir}/agent.log' 2>&1 & echo \$! > '${pidf}'"
+              > '${dir}/agent.log' 2>&1 & echo \$! > '${dir}/agent.pid'"
             ;;
+    esac
+}
+
+smoke_restart_agent() {
+    case "${SMOKE_PLATFORM}" in
+        lima) run_on "$(smoke_handle "$1")" sudo systemctl restart otherix-agent ;;
+        netns) smoke_stop_agent "$1"; smoke_start_agent "$1" ;;
+    esac
+}
+
+# --- standalone ingress gateway on a repurposed node -----------------------
+#
+# Gateway smokes stop node N's hypervisor agent and run a gateway-only agent
+# there instead. On Lima it takes the VM's default paths (/usr/local/bin,
+# /etc/otherix, /var/lib/otherix). On Linux every netns shares the host
+# filesystem, so it gets its own directory (smoke_gw_dir) and never touches
+# node N's own config: restarting node N's agent afterwards finds it intact.
+
+# smoke_gw_dir <1|2|3> - the gateway's private directory on the netns stack.
+smoke_gw_dir() { printf '%s-gw' "$(smoke_state "$1")"; }
+
+# smoke_gw_bootstrap <1|2|3> NODE_BIN <bootstrap flags...> - redeem a gateway
+# join token on node N with a fresh identity (config, cert material and
+# WireGuard key). NODE_BIN is the agent binary as seen from the node.
+smoke_gw_bootstrap() {
+    local idx="$1" bin="$2" handle d; shift 2
+    handle="$(smoke_handle "$idx")"
+    case "${SMOKE_PLATFORM}" in
+        lima)
+            run_on "$handle" sudo install -m 0755 "$bin" /usr/local/bin/otherix-agent >/dev/null 2>&1 \
+                || run_on "$handle" sudo cp "$bin" /usr/local/bin/otherix-agent
+            # bootstrap never overwrites an existing config, and a reused WireGuard
+            # key would be rejected as a duplicate of an earlier gateway's.
+            run_on "$handle" sudo rm -f /etc/otherix/agent.yaml /var/lib/otherix/wg-gateway/private.key \
+                >/dev/null 2>&1 || true
+            run_on "$handle" sudo otherix-agent bootstrap --force --gateway "$@"
+            ;;
+        netns)
+            d="$(smoke_gw_dir "$idx")"; bin="$(realpath "$bin")"
+            sudo rm -rf "$d" && sudo mkdir -p "$d" || return 1
+            run_on "$handle" "$bin" bootstrap --force --gateway "$@" \
+                --cert-dir "$d/certs" --config-path "$d/agent.yaml" || return 1
+            # The generated config points its state and WireGuard key at the shared
+            # /var/lib/otherix; keep them inside the gateway's own directory.
+            sudo sed -i -e "s|\"/var/lib/otherix/vms\"|\"$d/vms\"|" \
+                -e "s|\"/var/lib/otherix/wg-gateway/|\"$d/wg/|" "$d/agent.yaml"
+            ;;
+    esac
+}
+
+# smoke_gw_serve <1|2|3> NODE_BIN - run the bootstrapped gateway on node N, detached.
+smoke_gw_serve() {
+    local idx="$1" bin="$2" handle d
+    handle="$(smoke_handle "$idx")"
+    case "${SMOKE_PLATFORM}" in
+        lima)
+            run_on "$handle" sudo sh -c 'setsid nohup otherix-agent serve >/var/log/otherix-agent-gateway.log 2>&1 < /dev/null &'
+            ;;
+        netns)
+            d="$(smoke_gw_dir "$idx")"; bin="$(realpath "$bin")"
+            sudo sh -c "nohup ip netns exec '${handle}' '${bin}' serve --config '$d/agent.yaml' \
+              > '$d/agent.log' 2>&1 < /dev/null & echo \$! > '$d/agent.pid'"
+            ;;
+    esac
+}
+
+# smoke_gw_stop <1|2|3> - stop the gateway on node N (no-op when none runs).
+smoke_gw_stop() {
+    case "${SMOKE_PLATFORM}" in
+        lima)  run_on "$(smoke_handle "$1")" sudo pkill -f 'otherix-agent serve' >/dev/null 2>&1 || true ;;
+        netns) _smoke_kill_pidfile "$(smoke_gw_dir "$1")/agent.pid" ;;
+    esac
+    # Reap the stopped gateway's membership veths: the next gateway is a new node
+    # identity that never owned them, and a leftover tenant IP on the same subnet
+    # would satisfy smoke_gw_has_tenant_ip before the new membership exists.
+    local l
+    for l in $(run_on "$(smoke_handle "$1")" ip -o link show 2>/dev/null | grep -oE 'otvg[0-9]+@' | tr -d @); do
+        run_on "$(smoke_handle "$1")" sudo ip link del "$l" >/dev/null 2>&1 || true
+    done
+}
+
+# smoke_gw_has_tenant_ip <1|2|3> SUBNET - succeed once the gateway on node N
+# owns its tenant IP on the overlay SUBNET (an IPv4 /24). The control plane
+# grants a gateway an overlay membership on a periodic reconcile, and the
+# gateway reports the overlay ready before that; the broker selects it only
+# with the membership, whose tenant IP the gateway then puts on its veth.
+smoke_gw_has_tenant_ip() {
+    run_on "$(smoke_handle "$1")" ip -4 -o addr show 2>/dev/null \
+        | awk '{print $4}' | grep -q "^${2%.*}\."
+}
+
+# smoke_gw_control_endpoint <1|2|3> NODE_IP PORT - the URL the control plane
+# dials to reach the gateway on node N. The Lima CP runs on the macOS host and
+# reaches a VM only through its host port-forward (127.0.0.1:9442+N -> :9443),
+# as seed-dev advertises the hypervisor nodes; the netns CP reaches the node IP.
+smoke_gw_control_endpoint() {
+    case "${SMOKE_PLATFORM}" in
+        lima)  printf 'https://127.0.0.1:%s' "$((9442 + $1))" ;;
+        netns) printf 'https://%s:%s' "$2" "$3" ;;
     esac
 }
 
@@ -163,12 +302,12 @@ smoke_reap_orphan_vms() {
         for u in $uuids; do
             printf '%s\n' "$known" | grep -qx "$u" && continue
             echo "   reaping orphan vm $u on node-$idx (no control-plane row)"
-            run_on "$handle" sudo systemctl stop otherix-agent >/dev/null 2>&1 || true
+            smoke_stop_agent "$idx" >/dev/null 2>&1 || true
             run_on "$handle" sudo sh -c "pkill -f 'qemu-system.*$u' || true" >/dev/null 2>&1 || true
-            run_on "$handle" sudo sh -c "rm -rf '$(smoke_state "$idx")/vms/$u' /var/lib/otherix/pools/*/vms/$u" >/dev/null 2>&1 || true
+            run_on "$handle" sudo sh -c "rm -rf '$(smoke_state "$idx")/vms/$u' $(smoke_state "$idx")/pools/*/vms/$u" >/dev/null 2>&1 || true
             reaped=1
         done
-        [ "$reaped" = 1 ] && run_on "$handle" sudo systemctl start otherix-agent >/dev/null 2>&1 || true
+        [ "$reaped" = 1 ] && smoke_start_agent "$idx" >/dev/null 2>&1 || true
     done
     [ "$reaped" = 1 ] && sleep 5
     return 0

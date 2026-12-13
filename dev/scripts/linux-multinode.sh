@@ -64,6 +64,24 @@ host_egress_iface() {
     ip route show default 2>/dev/null | awk '/default/ {print $5; exit}'
 }
 
+# docker_forward add|del lets the dev bridge through Docker's FORWARD chain.
+# Docker sets its policy to drop and only accepts its own bridges, so without
+# this the netns have no internet egress. DOCKER-USER is the chain Docker
+# reserves for user rules; our rules carry DOCKER_TAG so del removes only
+# them. No-op when Docker is not installed.
+DOCKER_TAG="otherix-dev"
+docker_forward() {
+    nft list chain ip filter DOCKER-USER >/dev/null 2>&1 || return 0
+    local h
+    for h in $(nft -a list chain ip filter DOCKER-USER |
+        awk -v tag="\"${DOCKER_TAG}\"" '$0 ~ tag {print $NF}'); do
+        nft delete rule ip filter DOCKER-USER handle "${h}"
+    done
+    [ "$1" = add ] || return 0
+    nft insert rule ip filter DOCKER-USER iifname "${BRIDGE}" accept comment "\"${DOCKER_TAG}\""
+    nft insert rule ip filter DOCKER-USER oifname "${BRIDGE}" accept comment "\"${DOCKER_TAG}\""
+}
+
 preflight() {
     local missing=0
     for bin in ip nft unshare; do
@@ -132,15 +150,16 @@ up() {
 
     sysctl -wq net.ipv4.ip_forward=1
     if ! nft list table ip "${NAT_TABLE}" >/dev/null 2>&1; then
-        local egress; egress="$(host_egress_iface)"
-        if [ -z "${egress}" ]; then
+        [ -n "$(host_egress_iface)" ] ||
             echo "! warning: no default route found — VM internet egress (image pull) will not work" >&2
-        else
-            nft add table ip "${NAT_TABLE}"
-            nft add chain ip "${NAT_TABLE}" postrouting '{ type nat hook postrouting priority 100 ; }'
-            nft add rule ip "${NAT_TABLE}" postrouting ip saddr "${SUBNET}" oifname "${egress}" masquerade
-        fi
+        # Masquerade on whatever interface the kernel picks, not just the
+        # main-table default route: a full-tunnel VPN policy-routes forwarded
+        # traffic out of its own interface.
+        nft add table ip "${NAT_TABLE}"
+        nft add chain ip "${NAT_TABLE}" postrouting '{ type nat hook postrouting priority 100 ; }'
+        nft add rule ip "${NAT_TABLE}" postrouting ip saddr "${SUBNET}" ip daddr != "${SUBNET}" masquerade
     fi
+    docker_forward add
 
     echo ">> linux-multinode up: bridge ${BRIDGE} ${BRIDGE_IP}, netns otns1/otns2/otns3, NAT ${NAT_TABLE}"
 }
@@ -161,6 +180,7 @@ down() {
     done
     ip link show "${BRIDGE}" >/dev/null 2>&1 && ip link del "${BRIDGE}"
     nft list table ip "${NAT_TABLE}" >/dev/null 2>&1 && nft delete table ip "${NAT_TABLE}"
+    docker_forward del
 
     if [ "${wipe}" = "--wipe" ]; then
         rm -rf "${STATE_ROOT}"

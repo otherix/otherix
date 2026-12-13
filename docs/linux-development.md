@@ -38,7 +38,7 @@ Install (Debian/Ubuntu):
 
 ```bash
 sudo apt install --no-install-recommends -y qemu-system-x86 qemu-utils                    # amd64
-sudo apt install --no-install-recommends -y qemu-system-arm qemu-utils qemu-efi-aarch64   # arm64
+sudo apt install --no-install-recommends -y qemu-system-arm qemu-utils qemu-efi-aarch64 ipxe-qemu   # arm64
 ```
 
 ### Dev-topology extras (for `make local-dev-start` on this host)
@@ -68,8 +68,17 @@ Host netns
   CP api-server   :8080 (CLI)   :8443 (agents)
   bridge otdev0   10.77.0.254/24 -- veth -> [otns1] agent node-1  10.77.0.1
                                  -- veth -> [otns2] agent node-2  10.77.0.2
-  masquerade 10.77.0.0/24 -> default route   (VM image pull / egress)
+  masquerade 10.77.0.0/24 -> off-subnet, any uplink   (VM image pull / egress)
 ```
+
+The masquerade is not tied to the main-table default route, so egress also
+works when a full-tunnel VPN policy-routes forwarded traffic through its own
+interface. When Docker is installed, its `FORWARD` policy drops everything but
+its own bridges; the script then also inserts `otdev0` accept rules (tagged
+`otherix-dev`) into Docker's `DOCKER-USER` chain and removes them on teardown.
+A host firewall that filters the host's own output (a VPN kill switch, for
+example) must allow `otdev0`, or every CP -> agent call times out while
+heartbeats still arrive.
 
 Each agent runs inside its own network namespace (so `otwg0`, the `otherix-nat`
 table, and VXLAN/bridge interfaces are isolated) and its own mount namespace (so
