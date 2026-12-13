@@ -117,7 +117,13 @@ net_ready() {
 }
 
 # gw_overlay_ready -> 0 when the gateway reports the overlay reconciled ready.
-gw_overlay_ready() { net_ready "$GW_NAME" "$NET"; }
+# The broker also selects only a gateway whose node is ready and that holds an
+# overlay membership; both can trail the overlay report by a reconcile tick.
+gw_overlay_ready() {
+  [[ "$(otx node get "$GW_NAME" --output json 2>/dev/null | jq -r '.status' || true)" == "ready" ]] \
+    && net_ready "$GW_NAME" "$NET" \
+    && smoke_gw_has_tenant_ip "$GW_INDEX" "$SUBNET"
+}
 
 # vm_phase NAME -> the CP-observed status.phase ("" if the VM is gone).
 vm_phase() { otx vm get "$1" --output json 2>/dev/null | jq -r '.status.phase' 2>/dev/null || true; }
@@ -157,7 +163,7 @@ node_path() {
 
 # gw_serve -> launch the gateway-only agent data plane on the dedicated node (detached).
 gw_serve() {
-  run_on "$GW_HANDLE" sudo sh -c 'setsid nohup otherix-agent serve >/var/log/otherix-agent-gateway.log 2>&1 < /dev/null &'
+  smoke_gw_serve "$GW_INDEX" "$GW_BIN_NODE"
 }
 
 # wait_gw_ready -> block (up to GW_READY_WAIT) until the gateway reports NET ready.
@@ -307,7 +313,7 @@ cleanup() {
   echo "--- cleanup ---"
   kill_bg
   kill_node_cli
-  run_on "$GW_HANDLE" sudo pkill -f 'otherix-agent serve' >/dev/null 2>&1 || true
+  smoke_gw_stop "$GW_INDEX"
   if [ "$SMOKE_PLATFORM" = "lima" ] && [ -n "$NODE_OTX" ]; then
     run_on "$NODE_CLI_HANDLE" rm -rf \
       "$NODE_WORK" "$NODE_OTX" "$NODE_CFG" "$NODE_LB_CLIENT_PY" >/dev/null 2>&1 || true
@@ -319,7 +325,7 @@ cleanup() {
   # Bring the dedicated node's agent back so a subsequent run finds three hosts.
   if [ -n "$GW_LAUNCHED" ]; then
     info "restart the agent on the gateway node (best effort) so the stack returns to three hosts"
-    run_on "$GW_HANDLE" sudo sh -c 'command -v systemctl >/dev/null && systemctl start otherix-agent' >/dev/null 2>&1 || true
+    smoke_start_agent "$GW_INDEX" >/dev/null 2>&1 || true
   fi
   rm -rf "$WORKDIR" 2>/dev/null || true
 }
@@ -343,7 +349,10 @@ case "$GW_ARCH" in
 esac
 if [ -z "$GW_BIN" ]; then
   GW_BIN="bin/linux-${GW_GOARCH}/otherix-agent"
-  [ -x "$GW_BIN" ] || make "build-linux-${GW_GOARCH}" >/dev/null 2>&1 || true
+  # Always rebuild (incremental): a stale cross-build from an older tree would run
+  # a gateway that disagrees with the current control plane.
+  info "cross-building the agent for linux/${GW_GOARCH}"
+  make "build-linux-${GW_GOARCH}" >/dev/null 2>&1 || fail "make build-linux-${GW_GOARCH} failed"
 fi
 [ -x "$GW_BIN" ] || fail "otherix-agent not found at '$GW_BIN' (run make build-linux-arm64 / build-linux-amd64, or set GW_BIN=...)"
 if [ -z "$CLI_BIN" ]; then
@@ -368,8 +377,7 @@ echo "=== preconditions: stage the operator CLI on the gateway node ==="
 # The node reaches the control plane on its public API host (the agent dials the
 # same host for mTLS; the public API shares it on the public port). Derive that
 # URL from a running agent's config rather than hard-coding it.
-# shellcheck disable=SC2016  # $2 is an awk field, kept literal on purpose
-_agent_url="$(run_on "$SMOKE_HANDLE_1" awk '/^[ \t]*url:/{gsub(/"/,"",$2); print $2; exit}' /etc/otherix/agent.yaml 2>/dev/null)"
+_agent_url="$(smoke_agent_cp_url 1)"
 _agent_host="${_agent_url#*://}"; _agent_host="${_agent_host%%:*}"
 _pub_port="${CP_BASE##*:}"; { [ -n "$_pub_port" ] && [ "$_pub_port" != "$CP_BASE" ]; } || _pub_port=8080
 [ -n "$_agent_host" ] || fail "could not resolve the node-facing CP host (set NODE_CP_URL=https://host:port)"
@@ -468,21 +476,16 @@ create_backend "$VM_B" "$NODE2" 2
 
 # --- step 2: join an ingress gateway -----------------------------------
 echo "=== step 2: join ingress gateway $GW_NAME (converged data path for the overlay backends) ==="
-# shellcheck disable=SC2016  # $2 is an awk field, kept literal on purpose
-GW_CP_URL="${GW_CP_URL:-$(run_on "$GW_HANDLE" awk '/^[ \t]*url:/{gsub(/"/,"",$2); print $2; exit}' /etc/otherix/agent.yaml 2>/dev/null)}"
+GW_CP_URL="${GW_CP_URL:-$(smoke_agent_cp_url "$GW_INDEX")}"
 [ -n "$GW_CP_URL" ] || fail "could not resolve the gateway control-plane URL (set GW_CP_URL=https://...:PORT)"
 GW_NODE_IP="$(run_on "$GW_HANDLE" sh -c "ip -4 -o addr show scope global | awk '{print \$4}' | cut -d/ -f1 | head -n1")"
 [ -n "$GW_NODE_IP" ] || fail "could not resolve the gateway node IP"
 
 # The control advertised endpoint is what the control plane dials for the
-# post-cutover heartbeat nudge (and health). In the Lima dev stack the CP runs on
-# the host and reaches each node only through its per-VM host port-forward
-# (127.0.0.1:9442+index -> guest:9443), exactly as seed-dev advertises the VM-host
-# nodes; the node's inter-VM address is not routable from the host CP. So the
-# control endpoint uses the forwarded host port, while the ingress endpoint (dialed
-# by the in-node client) keeps the node IP. Distinct reachability, distinct
-# endpoints.
-GW_CONTROL_ADVERTISED="${GW_CONTROL_ADVERTISED:-https://127.0.0.1:$((9442 + GW_INDEX))}"
+# post-cutover heartbeat nudge (and health); on Lima that is the VM's host
+# port-forward (see smoke_gw_control_endpoint). The ingress endpoint, dialed by
+# the in-node client, keeps the node IP. Distinct reachability, distinct endpoints.
+GW_CONTROL_ADVERTISED="${GW_CONTROL_ADVERTISED:-$(smoke_gw_control_endpoint "$GW_INDEX" "$GW_NODE_IP" "$GW_LISTEN_PORT")}"
 
 # The gateway-only agent joins the same overlay substrate as any node, but its
 # regenerated agent.yaml carries no wireguard block, so the gateway runs with an
@@ -499,30 +502,18 @@ GW_FP="$(jq -r '.ca_fingerprint_sha256' <<<"$TOK_JSON")"
 
 # Free the gateway node: stop its agent so the gateway owns the overlay substrate.
 info "stop the agent on the gateway node so the gateway owns the overlay datapath"
-run_on "$GW_HANDLE" sudo sh -c 'command -v systemctl >/dev/null && systemctl stop otherix-agent' >/dev/null 2>&1 || true
-run_on "$GW_HANDLE" sudo pkill -f 'otherix-agent serve' >/dev/null 2>&1 || true
+smoke_stop_agent "$GW_INDEX" >/dev/null 2>&1 || true
+smoke_gw_stop "$GW_INDEX"
 
 # Stage the gateway-only agent binary and bootstrap + serve on the node.
 GW_BIN_NODE="$(node_path "$GW_HANDLE" "$GW_BIN")"
-run_on "$GW_HANDLE" sudo install -m 0755 "$GW_BIN_NODE" /usr/local/bin/otherix-agent >/dev/null 2>&1 \
-  || run_on "$GW_HANDLE" sudo cp "$GW_BIN_NODE" /usr/local/bin/otherix-agent
-# Remove the node's prior agent config so bootstrap writes a fresh gateway-enabled
-# agent.yaml (bootstrap never overwrites an existing config, even with --force).
-# The gateway block is what makes `otherix-agent serve` boot the gateway-only
-# runtime instead of the VM-host runtime.
-run_on "$GW_HANDLE" sudo rm -f /etc/otherix/agent.yaml >/dev/null 2>&1 || true
-# Also drop any gateway WireGuard key left by an earlier run: the gateway is a
-# fresh node identity each run, so it must mint a fresh keypair. Reusing the prior
-# run's key would present a public key the control plane still has registered to
-# the earlier (now gone) gateway node and reject the heartbeat as a duplicate.
-run_on "$GW_HANDLE" sudo rm -f /var/lib/otherix/wg-gateway/private.key >/dev/null 2>&1 || true
-# --force re-issues the cert material: the repurposed node carries the VM-host
-# agent's cert, and --force makes the re-run idempotent over a prior identity.
+# A fresh gateway identity each run (config, cert material, WireGuard key: a
+# reused key would be rejected as a duplicate of an earlier gateway's).
 # --gateway bakes the gateway block; --ingress-* set the ingress splicer clients
 # dial. The control --advertised-endpoint/--migration-host/--listen stay as a
 # node's would (migration inputs are inert for a gateway but the validator wants
 # them).
-run_on "$GW_HANDLE" sudo otherix-agent bootstrap --force --gateway \
+smoke_gw_bootstrap "$GW_INDEX" "$GW_BIN_NODE" \
   --ingress-advertised-endpoint "https://${GW_NODE_IP}:${GW_INGRESS_PORT}" \
   --ingress-listen "0.0.0.0:${GW_INGRESS_PORT}" \
   --token "$GW_TOKEN" --ca-fingerprint "$GW_FP" \

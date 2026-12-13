@@ -100,10 +100,10 @@ dir_exists() {
 
 # state_dir / pool_dir UUID -> the two on-node directories a teardown removes
 state_dir() { printf '%s/vms/%s' "$STATE1" "$1"; }
-pool_dir()  { printf '/var/lib/otherix/pools/default/vms/%s' "$1"; }
+pool_dir()  { printf '%s/pools/default/vms/%s' "$STATE1" "$1"; }
 
-agent_stop()  { run_on "$H1" sudo systemctl stop otherix-agent; }
-agent_start() { run_on "$H1" sudo systemctl start otherix-agent; }
+agent_stop()  { smoke_stop_agent 1; }
+agent_start() { smoke_start_agent 1; }
 
 # wait_node_ready - block until the CP sees node-1 heartbeating again
 wait_node_ready() {
@@ -128,9 +128,10 @@ torn_down() {
   [[ "$(dir_exists "$STATE1")" == "yes" ]] || return 1
   [[ "$(qemu_count "$1")" == "0" ]] || return 1
   [[ "$(dir_exists "$(state_dir "$1")")" == "no" ]] || return 1
-  # The pool root is a private mount on the netns stack, where run_on enters only
-  # the netns and never sees it. Requiring a dir that was never observable would
-  # assert nothing, so this leg counts only when the create step saw it.
+  # pool_dir names the pool's backing directory (on the netns stack the agent
+  # sees it through a private bind mount at /var/lib/otherix/pools). Requiring a
+  # dir that was never observable would assert nothing, so this leg counts only
+  # when the create step saw it.
   if [[ "$POOL_SEEN" == "yes" ]]; then
     [[ "$(dir_exists "$(pool_dir "$1")")" == "no" ]] || return 1
   fi
@@ -173,7 +174,7 @@ delete_vm_expect_success() {
 
 cleanup() {
   echo "--- cleanup ---"
-  run_on "$H1" sudo systemctl start otherix-agent >/dev/null 2>&1 || true
+  agent_start >/dev/null 2>&1 || true
   # Bounded: cleanup runs both as the pre-flight and inside a failure path, and
   # the default wait is five minutes per call - a wedged VM would hang here for
   # ten before the smoke could even report why it failed.
@@ -246,7 +247,7 @@ signals="$(tombstone_signals "$LIVE_ID")"
 pass "CP signalled the teardown ${signals}x before the vm went away"
 
 echo "--- restart 2: nothing may replay ---"
-run_on "$H1" sudo systemctl restart otherix-agent
+smoke_restart_agent 1
 wait_node_ready
 sleep 20   # two reconciler ticks plus heartbeats: time enough for a replay to show
 assert_still_gone "$LIVE_ID" "$VM_LIVE after restart 2"
@@ -296,7 +297,7 @@ agent_start
 wait_node_ready
 assert_torn_down "$CRASH_ID" "$VM_CRASH after the interrupted-teardown replay"
 
-run_on "$H1" sudo systemctl restart otherix-agent
+smoke_restart_agent 1
 wait_node_ready
 sleep 20
 assert_still_gone "$CRASH_ID" "$VM_CRASH after a further restart"
