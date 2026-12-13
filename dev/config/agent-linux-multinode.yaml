@@ -45,3 +45,24 @@ wireguard:
 
 qemu:
   aarch64_firmware_path: "/usr/share/AAVMF/AAVMF_CODE.fd"
+
+# Per-node artifact store. The netns nodes share the host filesystem, so the
+# default /var/lib/otherix/artifacts (and its sibling images, images-meta and
+# image-scratch dirs) would be one store for every node: replication, peer
+# pulls, image-cache hits and blob GC would all act on the same files.
+#
+# The cache and scrubber bounds match agent-macos.yaml: max_bytes sits between
+# one and two test cloud images (each ~370-410 MiB 26.04 minimal image fits
+# alone, two do not), so the LRU eviction sweeper is reachable in a smoke, and
+# the scrubber re-verifies within a smoke window. Production defaults are
+# 50 GiB / 10 GiB / 5m and 1h / 168h / 10 GiB.
+artifacts:
+  root: "__NODE_DIR__/artifacts"
+  image_cache:
+    max_bytes: 681574400       # 650 MiB
+    min_free_bytes: 0          # disable the free-space floor in dev
+    eviction_interval: 15s
+  scrub:
+    interval: 10s
+    min_reverify_interval: 3s
+    max_bytes_per_pass: 1073741824  # 1 GiB, covers the small test blobs
