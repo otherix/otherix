@@ -3,7 +3,7 @@
 # per-instance bootstrap lives in the cloud-init templates under cloud-init/.
 
 data "aws_ssm_parameter" "ubuntu_arm64" {
-  name = "/aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id"
+  name = "/aws/service/canonical/ubuntu/server/26.04/stable/current/arm64/hvm/ebs-gp3/ami-id"
 }
 
 locals {

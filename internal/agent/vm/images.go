@@ -44,7 +44,7 @@ const importDialTimeout = 30 * time.Second
 
 // maxImageBytes caps the size of a single image download so a hostile or
 // misconfigured source cannot fill the pool. 64 GiB is generous for any
-// cloud image (Ubuntu Noble minimal cloudimg is under 300 MiB; even fat
+// cloud image (Ubuntu Resolute (26.04) minimal cloudimg is under 300 MiB; even fat
 // appliance images stay in the low tens of GiB). A var, not a const, solely
 // so the over-cap test can lower it.
 var maxImageBytes int64 = 64 << 30

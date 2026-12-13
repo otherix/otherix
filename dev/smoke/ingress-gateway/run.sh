@@ -117,7 +117,7 @@ BR_NAME="otxingbr0"                    # Linux bridge device name (IFNAMSIZ-safe
 VM_BR="ingress-vm-br"                  # the relay-path guest
 
 SUFFIX="${SUFFIX:-ingress.otherix.local}" # cluster SSH-ingress DNS suffix
-LOGIN="${LOGIN:-ubuntu}"               # default user in the Noble minimal cloudimg
+LOGIN="${LOGIN:-ubuntu}"               # default user in the Resolute (26.04) minimal cloudimg
 
 # Developer (non-owner) used to prove the ownership gate returns 404.
 DEV_USER="${DEV_USER:-ingress-dev}"
@@ -523,6 +523,9 @@ cleanup() {
   otx user delete "$DEV_USER" --force >/dev/null 2>&1 || true
   otx config remove "$DEV_CLUSTER" --force >/dev/null 2>&1 || true
   restore_ssh_ingress
+  # Each run joins its gateway as a new node; delete it so stopped gateways do
+  # not pile up as unreachable nodes (and WireGuard peers on every host).
+  otx node delete "$GW_NAME" >/dev/null 2>&1 || true
   # Bring the dedicated node's agent back so a subsequent run finds three hosts.
   if [ -n "$GW_LAUNCHED" ]; then
     info "restart the agent on the gateway node (best effort) so the stack returns to three hosts"

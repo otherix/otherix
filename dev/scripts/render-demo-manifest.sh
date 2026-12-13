@@ -17,7 +17,7 @@ case "$(uname -m)" in
     *) echo "unsupported host arch: $(uname -m)" >&2; exit 1 ;;
 esac
 
-url="https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-${arch}.img"
+url="https://cloud-images.ubuntu.com/minimal/releases/resolute/release/ubuntu-26.04-minimal-cloudimg-${arch}.img"
 
 sed -e "s|__ARCH__|${arch}|g" -e "s|__IMAGE_URL__|${url}|g" "${TMPL}" > "${OUT}"
 echo ">> rendered ${OUT} (arch ${arch})"

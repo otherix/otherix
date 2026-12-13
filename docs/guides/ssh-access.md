@@ -18,7 +18,7 @@ the short-lived credentials, the anti-SSRF pinning - see
 
   ```bash
   otherix vm create web01 \
-    --image-url https://example.com/noble.img \
+    --image-url https://example.com/resolute.img \
     --arch arm64 \
     --network net-app \
     --ssh-ingress
@@ -33,7 +33,7 @@ the short-lived credentials, the anti-SSRF pinning - see
   metadata:
     name: web01
   spec:
-    imageURL: https://example.com/noble.img
+    imageURL: https://example.com/resolute.img
     arch: arm64
     network: net-app
     sshIngressEnabled: true

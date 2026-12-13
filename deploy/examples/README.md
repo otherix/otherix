@@ -14,7 +14,7 @@ deploy/examples/
 ```
 
 The two trees are identical apart from `spec.arch` and `spec.imageURL` (the
-Ubuntu 24.04 "noble" minimal cloud image for that architecture). The dev node
+Ubuntu 26.04 "resolute" minimal cloud image for that architecture). The dev node
 arch equals the host arch, so use the directory matching your host.
 
 ## Scenarios

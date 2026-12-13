@@ -51,7 +51,7 @@ The script set a cluster default network, so `vm create` needs no `--network`:
 
 ```bash
 otherix vm create web-1 \
-  --image-url https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-amd64.img \
+  --image-url https://cloud-images.ubuntu.com/minimal/releases/resolute/release/ubuntu-26.04-minimal-cloudimg-amd64.img \
   --arch amd64
 ```
 

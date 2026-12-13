@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   goreleaser:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,8 +47,8 @@ jobs:
   deb-install-test:
     needs: goreleaser
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    container: ubuntu:24.04
+    runs-on: ubuntu-26.04
+    container: ubuntu:26.04
     steps:
       - uses: actions/download-artifact@v8
         with:

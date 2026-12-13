@@ -55,7 +55,7 @@ case "$(uname -m)" in
         exit 1
         ;;
 esac
-SMOKE_IMAGE_URL="https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-${SMOKE_ARCH}.img"
+SMOKE_IMAGE_URL="https://cloud-images.ubuntu.com/minimal/releases/resolute/release/ubuntu-26.04-minimal-cloudimg-${SMOKE_ARCH}.img"
 
 # run_on <handle> <cmd...> — run a command on the node identified by <handle>
 # (a Lima VM name on macOS, a netns name on Linux). On Linux the command runs as

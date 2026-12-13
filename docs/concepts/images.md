@@ -11,7 +11,7 @@ nodes. For the commands, see the
 ## Boot from a URL, not a template
 
 ```
-otherix vm create web-1 --image-url https://example.com/ubuntu-24.04.qcow2 --arch arm64
+otherix vm create web-1 --image-url https://example.com/ubuntu-26.04.qcow2 --arch arm64
 ```
 
 The VM row is self-describing: it records the image URL, the optional expected

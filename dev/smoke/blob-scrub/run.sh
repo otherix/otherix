@@ -52,7 +52,7 @@ NODE1="node-1"                                # producer node (create + snapshot
 SRC_VM="${SRC_VM:-scrub-src}"                 # source VM on node-1; snapshotted
 POOL="${POOL:-scrub-$(date +%s)}"             # this smoke's OWN artifact pool, K=2
 SNAP_NAME="${SNAP_NAME:-s1}"                  # snapshot name, unique within SRC_VM
-IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Noble minimal cloudimg
+IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Resolute (26.04) minimal cloudimg
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-600}"             # seconds for vm create -> running (incl. cold image fetch)
 GUEST_WAIT="${GUEST_WAIT:-720}"               # seconds to wait for a guest boot sentinel (TCG is slow)

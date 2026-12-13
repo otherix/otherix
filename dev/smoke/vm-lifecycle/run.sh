@@ -53,7 +53,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib.sh"
 OTX="${OTX:-./bin/otherix}"
 NODE1="node-1"
 VM="${VM_NAME:-vmlc-smoke}"               # the single lifecycle VM; delete-firsted
-IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Noble minimal cloudimg
+IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Resolute (26.04) minimal cloudimg
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-600}"         # seconds for vm create -> running (incl. cold image fetch)
 GUEST_WAIT="${GUEST_WAIT:-720}"           # seconds to wait for a full guest boot (TCG is slow)

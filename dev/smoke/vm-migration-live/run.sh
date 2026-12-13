@@ -52,7 +52,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib.sh"
 OTX="${OTX:-./bin/otherix}"
 NODE1="node-1"                                # source node (create is pinned here)
 VM="${VM_NAME:-migsmokelive}"                 # the single migration VM; delete-firsted
-IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Noble minimal cloudimg
+IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Resolute (26.04) minimal cloudimg
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-600}"             # seconds for vm create -> running (incl. cold image fetch)
 MIGRATE_WAIT="${MIGRATE_WAIT:-600}"           # seconds for the live migrate cutover (disk copy on TCG is slow)

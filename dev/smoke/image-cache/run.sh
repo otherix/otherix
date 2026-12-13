@@ -62,14 +62,14 @@ VM3="${VM3:-img-cache-3}"                     # fail-open create on node-3 (sour
 # IMAGE_URL is the pinned image for the peer-pull path (steps 2-4). IMAGE_URL2 is
 # a DISTINCT image (different digest) for the fail-open fallback (step 5): no node
 # holds its digest, so node-3 must fall back to a source download.
-IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Noble minimal cloudimg
-IMAGE_URL2="${IMAGE_URL2:-https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-${SMOKE_ARCH}.img}"
+IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Resolute (26.04) minimal cloudimg
+IMAGE_URL2="${IMAGE_URL2:-https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20260421/ubuntu-26.04-minimal-cloudimg-${SMOKE_ARCH}.img}"
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-600}"             # seconds for vm create -> running (incl. cold image fetch)
 # The second create blocks THROUGH the peer-pull; give it room for one or two 5s
 # heartbeats (holder inventory propagation) + the blob transfer + a boot.
 PULL_WAIT="${PULL_WAIT:-600}"                 # seconds for the cache-hit create -> running (cross-node pull)
-# The fail-open image is a larger distinct cloudimg; allow a generous source fetch.
+# The fail-open image is a distinct cloudimg (the pinned 26.04 GA build); allow a generous source fetch.
 CREATE_WAIT2="${CREATE_WAIT2:-900}"           # seconds for the fail-open create -> running (large source fetch)
 GUEST_WAIT="${GUEST_WAIT:-720}"               # seconds to wait for a guest boot sentinel (TCG is slow)
 PHASE_WAIT="${PHASE_WAIT:-90}"                # seconds to wait for the CP-projected status.phase / node
