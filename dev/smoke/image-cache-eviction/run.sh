@@ -12,7 +12,8 @@
 # agents (qemu + QMP + the image cache tier + the eviction sweeper).
 #
 # The proof, on a SINGLE node so LRU is unambiguous:
-#   1. SIZE the dev ceiling. max_bytes is set in dev/config/agent-macos.yaml to
+#   1. SIZE the dev ceiling. max_bytes is set in the dev agent configs (agent-macos.yaml,
+#      agent-linux-multinode.yaml) to
 #      650 MiB, between one and two test cloud images: each ~370 MiB minimal
 #      image (the current release and the pinned GA build, distinct digests) fits alone, but
 #      the two together do not. So caching the second image must evict the first.
@@ -38,7 +39,7 @@
 #
 # We read the embedded dev etcd member directly (127.0.0.1:2379, no TLS) for the
 # image_blobs inventory keys, exactly like the image-cache peer-pull smoke, and
-# we read the agent logs via journalctl on the node, like the chaos smokes.
+# we read the node's agent log (smoke_agent_log: journalctl on lima, agent.log on netns).
 #
 # PREREQUISITES: a seeded three-node dev stack built from the CURRENT tree with
 # the small dev ceiling in place:
@@ -112,10 +113,10 @@ wait_blob_gone() {
 node_id() { otx node get "$1" --output json 2>/dev/null | jq -r '.id // empty' 2>/dev/null || true; }
 
 # agent_log_count PATTERN -> count of agent journal lines matching PATTERN on the
-# node over the smoke window. Mirrors the chaos smokes' journalctl read.
+# node over the smoke window.
 agent_log_count() {
   local pat="$1" n
-  n="$(run_on "$HANDLE" sudo journalctl -u otherix-agent --since "$JOURNAL_SINCE" --no-pager 2>/dev/null \
+  n="$(smoke_agent_log 1 "$JOURNAL_SINCE" 2>/dev/null \
         | grep -cE "$pat" 2>/dev/null)" || true
   [[ "$n" =~ ^[0-9]+$ ]] || n=0
   printf '%s' "$n"
@@ -132,18 +133,19 @@ wait_agent_log() {
   return 1
 }
 
-# image_cache_root -> the node's pinned-image cache blobs dir (sibling of the
-# artifacts root). The dev artifacts root defaults to /var/lib/otherix/artifacts,
-# so the image store is /var/lib/otherix/images.
-IMAGE_BLOBS_DIR="/var/lib/otherix/images/blobs"
-
 # reset_cached_image DIGEST -> delete a leftover cached blob (+ sidecar) for
-# DIGEST from the node's image store, so a re-run starts from a clean cache and
-# the LRU ordering this smoke establishes is the only thing in play. The next
-# heartbeat re-reports the inventory without it.
+# DIGEST from EVERY node's image store, so a re-run starts from a clean cache and
+# the LRU ordering this smoke establishes is the only thing in play. Clearing
+# only the test node is not enough: a create peer-pulls a pinned image from any
+# node that still holds it (e.g. after the image-cache smoke), and the re-fetch
+# in step 6 would then never touch the source. The next heartbeat re-reports
+# each node's inventory without it.
 reset_cached_image() {
-  local digest="$1"
-  run_on "$HANDLE" sudo rm -f "${IMAGE_BLOBS_DIR}/${digest}" "${IMAGE_BLOBS_DIR}/${digest}.sha256" 2>/dev/null || true
+  local digest="$1" idx dir
+  for idx in 1 2 3; do
+    dir="$(smoke_image_blobs_dir "$idx")"
+    run_on "$(smoke_handle "$idx")" sudo rm -f "${dir}/${digest}" "${dir}/${digest}.sha256" 2>/dev/null || true
+  done
 }
 
 # vm_phase NAME -> prints the CP-observed status.phase ("" if the VM is gone)
@@ -264,12 +266,15 @@ pass "pinned digests: A(victim) SA=$SA  B(survivor) SB=$SB"
 # Start from a clean cache: drop any leftover blobs for the two test digests
 # (e.g. from a prior run) so the LRU ordering this smoke establishes is the only
 # thing in play. The VMs were already deleted by the delete-first cleanup above.
-info "clearing any leftover cached blobs for the two test digests on $NODE"
+info "clearing any leftover cached blobs for the two test digests on every node"
 reset_cached_image "$SA"
 reset_cached_image "$SB"
-if ! wait_blob_gone "$NID" "$SA" 60; then fail "$NODE still reports SA in image_blobs after reset (a create may still be cloning it)"; fi
-if ! wait_blob_gone "$NID" "$SB" 60; then fail "$NODE still reports SB in image_blobs after reset (a create may still be cloning it)"; fi
-pass "$NODE image cache is clear of both test digests"
+for n in node-1 node-2 node-3; do
+  nid="$(node_id "$n")"
+  if ! wait_blob_gone "$nid" "$SA" 60; then fail "$n still reports SA in image_blobs after reset (a create may still be cloning it)"; fi
+  if ! wait_blob_gone "$nid" "$SB" 60; then fail "$n still reports SB in image_blobs after reset (a create may still be cloning it)"; fi
+done
+pass "every node's image cache is clear of both test digests (no peer can serve them)"
 
 # --- step 2: create VM-A from image A (the eviction victim) ------------
 echo "=== step 2: create $VMA on $NODE from image A pinned to SA -> running ==="
@@ -319,10 +324,10 @@ pass "$NODE holds SB (image B) in the image cache tier"
 echo "=== step 4: the eviction sweeper evicted the coldest image (A), kept the warm one (B) ==="
 # The agent emits JSON logs, so the count field is "evicted":<n> (with the colon).
 wait_agent_log 'image cache eviction pass.*"evicted":[1-9]' "$EVICT_WAIT" \
-  || { run_on "$HANDLE" sudo journalctl -u otherix-agent --since "$JOURNAL_SINCE" --no-pager 2>/dev/null | grep -E 'image cache eviction' | tail -5 || true; \
+  || { smoke_agent_log 1 "$JOURNAL_SINCE" 2>/dev/null | grep -E 'image cache eviction' | tail -5 || true; \
        fail "$NODE did not log an 'image cache eviction pass' with evicted>=1 within ${EVICT_WAIT}s"; }
 # Surface the pass line for the operator-readable record.
-run_on "$HANDLE" sudo journalctl -u otherix-agent --since "$JOURNAL_SINCE" --no-pager 2>/dev/null \
+smoke_agent_log 1 "$JOURNAL_SINCE" 2>/dev/null \
   | grep -E 'image cache eviction pass.*"evicted":[1-9]' | tail -1 || true
 pass "$NODE logged an 'image cache eviction pass' with evicted>=1"
 
@@ -385,11 +390,11 @@ pass "$VMA2 created, running, and booted on $NODE"
 
 # The agent re-fetched image A from the source URL (no node held SA after the
 # eviction, so there was no peer to pull from).
-n="$(run_on "$HANDLE" sudo journalctl -u otherix-agent --since "$SINCE_RECREATE" --no-pager 2>/dev/null \
+n="$(smoke_agent_log 1 "$SINCE_RECREATE" 2>/dev/null \
       | grep -cE "image not cached, downloading from source.*${SA}" 2>/dev/null)" || true
 [[ "$n" =~ ^[0-9]+$ ]] || n=0
 (( n > 0 )) \
-  || { run_on "$HANDLE" sudo journalctl -u otherix-agent --since "$SINCE_RECREATE" --no-pager 2>/dev/null | grep -E 'image (not cached|cache hit)' | tail -5 || true; \
+  || { smoke_agent_log 1 "$SINCE_RECREATE" 2>/dev/null | grep -E 'image (not cached|cache hit)' | tail -5 || true; \
        fail "$NODE did not log a source download for SA on recreate - the evicted image was not re-fetched"; }
 pass "$NODE logged 'image not cached, downloading from source' for SA (the evicted image was re-fetched and booted)"
 
