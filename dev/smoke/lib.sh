@@ -149,6 +149,26 @@ smoke_restart_agent() {
 # filesystem, so it gets its own directory (smoke_gw_dir) and never touches
 # node N's own config: restarting node N's agent afterwards finds it intact.
 
+# smoke_agent_log <1|2|3> SINCE - print node N's agent log from SINCE (local time,
+# "%Y-%m-%d %H:%M:%S"): the otherix-agent journal on lima; on netns the JSON
+# agent.log in the node's state dir, filtered on its "time" field (same clock).
+smoke_agent_log() {
+    case "${SMOKE_PLATFORM}" in
+        lima)  run_on "$(smoke_handle "$1")" sudo journalctl -u otherix-agent --since "$2" --no-pager ;;
+        netns) sudo awk -v s="${2/ /T}" 'match($0, /"time":"[^"]+"/) && substr($0, RSTART + 8, 19) >= s' \
+                   "$(smoke_state "$1")/agent.log" ;;
+    esac
+}
+
+# smoke_image_blobs_dir <1|2|3> - node N's pinned-image cache blobs dir, the
+# "images" sibling of its artifacts root.
+smoke_image_blobs_dir() {
+    case "${SMOKE_PLATFORM}" in
+        lima)  printf '/var/lib/otherix/images/blobs' ;;
+        netns) printf '%s/images/blobs' "$(smoke_state "$1")" ;;
+    esac
+}
+
 # smoke_gw_dir <1|2|3> - the gateway's private directory on the netns stack.
 smoke_gw_dir() { printf '%s-gw' "$(smoke_state "$1")"; }
 

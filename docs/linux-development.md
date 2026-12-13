@@ -57,6 +57,9 @@ Beyond the agent itself, the two-node netns wiring
   `wg`. The agent itself does not need it (it uses the in-kernel API via
   `wgctrl`); install it for those smokes:
   `sudo apt install --no-install-recommends -y wireguard-tools`.
+- `etcdctl` - only for the image-cache and artifact smokes, which read the
+  embedded etcd's blob-placement keys:
+  `sudo apt install --no-install-recommends -y etcd-client`.
 
 `make local-dev-start` runs a dependency preflight and fails with the exact
 missing dependency if anything is absent.

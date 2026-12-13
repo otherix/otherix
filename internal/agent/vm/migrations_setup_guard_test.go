@@ -137,6 +137,17 @@ func TestStartIncomingHandsOffToTheMigrationRecord(t *testing.T) {
 			release := make(chan struct{})
 			close(release) // do not park; run straight through
 			tc.blockAt(m, entered, release)
+			// A live target resumes the guest on a goroutine detached from
+			// StartIncoming, which stamps the record terminal as soon as it runs
+			// (here: failed, the test has no target qemu to dial). Park it until
+			// the assertions are done, or they race it. Cleanups run LIFO, so this
+			// one releases it before the manager's cleanup awaits resumeWG.
+			hold := make(chan struct{})
+			t.Cleanup(func() { close(hold) })
+			m.migDialQMPTarget = func(string) (qemu.LiveTargetConn, error) {
+				<-hold
+				return nil, errors.New("test: target resume parked")
+			}
 
 			migID, vmID := uuid.New(), uuid.New()
 			const vmName = "demo"

@@ -38,7 +38,8 @@
 #
 # We read the embedded dev etcd member directly (127.0.0.1:2379, no TLS) for the
 # image_blobs and placement keys, exactly like the artifact-janitor smoke, and we
-# read the agent logs via journalctl on each node, like the chaos smokes.
+# read the agent logs on each node (smoke_agent_log: journalctl on lima, the
+# node's agent.log on netns).
 #
 # PREREQUISITES: a seeded three-node dev stack built from the CURRENT tree:
 #   make build && make local-dev-start   (or: make local-dev-cleanrestart)
@@ -108,22 +109,22 @@ placement_empty() {
 # node_id NAME -> the node's uuid ("" on error)
 node_id() { otx node get "$1" --output json 2>/dev/null | jq -r '.id // empty' 2>/dev/null || true; }
 
-# agent_log_count HANDLE PATTERN -> count of journal lines matching PATTERN in the
-# agent unit over the smoke window. Mirrors the chaos smokes' journalctl read.
+# agent_log_count NODE_INDEX PATTERN -> count of agent log lines matching PATTERN
+# on that node over the smoke window.
 agent_log_count() {
-  local handle="$1" pat="$2" n
-  n="$(run_on "$handle" sudo journalctl -u otherix-agent --since "$JOURNAL_SINCE" --no-pager 2>/dev/null \
+  local idx="$1" pat="$2" n
+  n="$(smoke_agent_log "$idx" "$JOURNAL_SINCE" 2>/dev/null \
         | grep -cE "$pat" 2>/dev/null)" || true
   [[ "$n" =~ ^[0-9]+$ ]] || n=0
   printf '%s' "$n"
 }
 
-# wait_agent_log HANDLE PATTERN TIMEOUT -> block until PATTERN appears in the
-# agent journal on HANDLE; returns non-zero on timeout.
+# wait_agent_log NODE_INDEX PATTERN TIMEOUT -> block until PATTERN appears in
+# that node's agent log; returns non-zero on timeout.
 wait_agent_log() {
-  local handle="$1" pat="$2" to="$3" deadline; deadline=$(( SECONDS + to ))
+  local idx="$1" pat="$2" to="$3" deadline; deadline=$(( SECONDS + to ))
   while (( SECONDS < deadline )); do
-    (( $(agent_log_count "$handle" "$pat") > 0 )) && return 0
+    (( $(agent_log_count "$idx" "$pat") > 0 )) && return 0
     sleep 3
   done
   return 1
@@ -262,8 +263,8 @@ wait_serial "$SMOKE_HANDLE_1" "$SMOKE_STATE_1" "$VM1_ID" "OTHERIX_IMGCACHE_BOOT 
 pass "$VM1 created, running, and booted on $NODE1"
 
 # node-1 downloaded S from source (no peer held it).
-wait_agent_log "$SMOKE_HANDLE_1" "image not cached, downloading from source.*${S}" 30 \
-  || { run_on "$SMOKE_HANDLE_1" sudo journalctl -u otherix-agent --since "$JOURNAL_SINCE" --no-pager 2>/dev/null | grep -E 'image (not cached|cache hit)' | tail -5 || true; \
+wait_agent_log 1 "image not cached, downloading from source.*${S}" 30 \
+  || { smoke_agent_log 1 "$JOURNAL_SINCE" 2>/dev/null | grep -E 'image (not cached|cache hit)' | tail -5 || true; \
        fail "$NODE1 did not log a source download for S - the first create should have fetched from the URL"; }
 pass "$NODE1 logged 'image not cached, downloading from source' for S (first holder fetched from source)"
 
@@ -297,19 +298,19 @@ wait_serial "$SMOKE_HANDLE_2" "$SMOKE_STATE_2" "$VM2_ID" "OTHERIX_IMGCACHE_BOOT 
 pass "$VM2 created, running, and booted on $NODE2"
 
 # node-1 SERVED the blob (the CP opened its peer serve listener for S).
-wait_agent_log "$SMOKE_HANDLE_1" "blob serve listener opened.*${S}" 30 \
-  || { run_on "$SMOKE_HANDLE_1" sudo journalctl -u otherix-agent --since "$JOURNAL_SINCE" --no-pager 2>/dev/null | grep -E 'blob serve listener' | tail -5 || true; \
+wait_agent_log 1 "blob serve listener opened.*${S}" 30 \
+  || { smoke_agent_log 1 "$JOURNAL_SINCE" 2>/dev/null | grep -E 'blob serve listener' | tail -5 || true; \
        fail "$NODE1 did not log a peer serve for S - the holder was not asked to serve the blob"; }
 pass "$NODE1 logged 'blob serve listener opened' for S (holder served the peer pull)"
 
 # node-2 got a CACHE HIT (cloned from the staged peer pull, no source download).
-wait_agent_log "$SMOKE_HANDLE_2" "image cache hit, cloning without download.*${S}" 30 \
-  || { run_on "$SMOKE_HANDLE_2" sudo journalctl -u otherix-agent --since "$JOURNAL_SINCE" --no-pager 2>/dev/null | grep -E 'image (not cached|cache hit)' | tail -5 || true; \
+wait_agent_log 2 "image cache hit, cloning without download.*${S}" 30 \
+  || { smoke_agent_log 2 "$JOURNAL_SINCE" 2>/dev/null | grep -E 'image (not cached|cache hit)' | tail -5 || true; \
        fail "$NODE2 did not log a cache hit for S - it did not clone from the staged peer pull"; }
 pass "$NODE2 logged 'image cache hit, cloning without download' for S (cloned from the peer pull)"
 
 # node-2 must NOT have re-downloaded S from the source URL.
-dl2="$(agent_log_count "$SMOKE_HANDLE_2" "image not cached, downloading from source.*${S}")"
+dl2="$(agent_log_count 2 "image not cached, downloading from source.*${S}")"
 (( dl2 == 0 )) || fail "$NODE2 logged $dl2 source download(s) for S - it re-downloaded instead of peer-pulling"
 pass "$NODE2 did NOT log a source download for S (it peer-pulled, never re-fetched from the URL)"
 
@@ -361,8 +362,8 @@ wait_serial "$SMOKE_HANDLE_3" "$SMOKE_STATE_3" "$VM3_ID" "OTHERIX_IMGCACHE_BOOT 
 pass "$VM3 created, running, and booted on $NODE3 (fail-open path)"
 
 # node-3 fell back to a SOURCE download for S2 (no peer held it).
-wait_agent_log "$SMOKE_HANDLE_3" "image not cached, downloading from source.*${S2}" 30 \
-  || { run_on "$SMOKE_HANDLE_3" sudo journalctl -u otherix-agent --since "$JOURNAL_SINCE" --no-pager 2>/dev/null | grep -E 'image (not cached|cache hit)' | tail -5 || true; \
+wait_agent_log 3 "image not cached, downloading from source.*${S2}" 30 \
+  || { smoke_agent_log 3 "$JOURNAL_SINCE" 2>/dev/null | grep -E 'image (not cached|cache hit)' | tail -5 || true; \
        fail "$NODE3 did not log a source download for S2 - the no-peer fallback should have fetched from the URL"; }
 pass "$NODE3 logged 'image not cached, downloading from source' for S2 (fail-open: no peer -> source download -> boot)"
 
