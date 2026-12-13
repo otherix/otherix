@@ -106,7 +106,7 @@ GRANT_BR="ig-br-${RUN}"                     # bridge grant, single granted port
 # A CIDR the caller is guaranteed NOT to be in (TEST-NET-3, RFC 5737).
 WRONG_CIDR="${WRONG_CIDR:-203.0.113.0/24}"
 
-LOGIN="${LOGIN:-ubuntu}"                     # default user in the Noble minimal cloudimg
+LOGIN="${LOGIN:-ubuntu}"                     # default user in the Resolute (26.04) minimal cloudimg
 
 # Local listener ports for `otherix forward`. FWD_PORT is the node-side data-plane
 # listener; PROBE_FWD_PORT is the host-side broker-status probes (broker only).
@@ -440,6 +440,9 @@ cleanup() {
   otx vm delete "$VM_BR" --wait --force >/dev/null 2>&1 || true
   otx network delete "$NET" --force >/dev/null 2>&1 || true
   otx network delete "$NET_BR" --force >/dev/null 2>&1 || true
+  # Each run joins its gateway as a new node; delete it so stopped gateways do
+  # not pile up as unreachable nodes (and WireGuard peers on every host).
+  otx node delete "$GW_NAME" >/dev/null 2>&1 || true
   # Bring the dedicated node's agent back so a subsequent run finds three hosts.
   if [ -n "$GW_LAUNCHED" ]; then
     info "restart the agent on the gateway node (best effort) so the stack returns to three hosts"

@@ -456,6 +456,9 @@ cleanup() {
   otx vm delete "$VM_A" --wait --force >/dev/null 2>&1 || true
   otx vm delete "$VM_B" --wait --force >/dev/null 2>&1 || true
   otx network delete "$NET" --force >/dev/null 2>&1 || true
+  # Each run joins its gateway as a new node; delete it so stopped gateways do
+  # not pile up as unreachable nodes (and WireGuard peers on every host).
+  otx node delete "$GW_NAME" >/dev/null 2>&1 || true
   # Bring the dedicated node's agent back so a subsequent run finds three hosts.
   if [ -n "$GW_LAUNCHED" ]; then
     info "restart the agent on the gateway node (best effort) so the stack returns to three hosts"
