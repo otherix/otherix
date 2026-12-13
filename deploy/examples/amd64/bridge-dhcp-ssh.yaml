@@ -37,7 +37,7 @@ kind: VM
 metadata:
   name: ex-bridge-dhcp-vm
 spec:
-  imageURL: https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-amd64.img
+  imageURL: https://cloud-images.ubuntu.com/minimal/releases/resolute/release/ubuntu-26.04-minimal-cloudimg-amd64.img
   arch: amd64
   network: ex-bridge-dhcp
   vcpus: 2

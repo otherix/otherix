@@ -20,7 +20,7 @@ VM:
 
 ```bash
 otherix vm create web01 \
-  --image-url https://example.com/noble.img \
+  --image-url https://example.com/resolute.img \
   --arch arm64 \
   --network net-app \
   --label app=web \

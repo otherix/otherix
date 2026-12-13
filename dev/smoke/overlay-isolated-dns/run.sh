@@ -57,7 +57,7 @@ VM_NODNS="iso-nodns-vm"
 RESOLVER="169.254.1.1"            # in-overlay resolver advertised via DHCP option 6
 RESOLVE_NAME="archive.ubuntu.com" # name the in-overlay forwarder answers from the node upstream
 
-IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Noble minimal cloudimg
+IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Resolute (26.04) minimal cloudimg
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-600}"  # seconds for vm create -> running (incl. cold image fetch)
 GUEST_WAIT="${GUEST_WAIT:-720}"    # seconds to wait for the boot sentinel (TCG is slow)

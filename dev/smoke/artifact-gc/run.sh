@@ -58,7 +58,7 @@ DST_VM="${DST_VM:-gc-dst}"                    # VM recreated from a referenced s
 POOL="${POOL:-gc-$(date +%s)}"               # this smoke's OWN artifact pool, K=2
 SNAP_A="${SNAP_A:-a1}"                         # referenced snapshot (held, then deleted for the orphan step)
 SNAP_C="${SNAP_C:-c1}"                         # snapshot for the over-replication step
-IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Noble minimal cloudimg
+IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Resolute (26.04) minimal cloudimg
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-600}"             # seconds for vm create -> running (incl. cold image fetch)
 RECREATE_WAIT="${RECREATE_WAIT:-600}"         # seconds for vm create --from-snapshot -> running

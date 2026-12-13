@@ -58,7 +58,7 @@ SRC_VM="${SRC_VM:-jan-src}"                    # source VM on node-1; snapshotte
 POOL="${POOL:-jan-$(date +%s)}"               # this smoke's OWN artifact pool, K=2
 SNAP_A="${SNAP_A:-a1}"                         # referenced snapshot; its blob X is leaked then collected
 SNAP_B="${SNAP_B:-b1}"                         # second snapshot; its blob Y stays referenced throughout
-IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Noble minimal cloudimg
+IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Resolute (26.04) minimal cloudimg
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-600}"             # seconds for vm create -> running (incl. cold image fetch)
 GUEST_WAIT="${GUEST_WAIT:-720}"               # seconds to wait for a guest boot sentinel (TCG is slow)

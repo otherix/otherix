@@ -66,7 +66,7 @@ VM2="${VM2:-unpin-2}"                         # second create on node-2 (peer pu
 VM3="${VM3:-unpin-3}"                         # third create on node-3 (--pull-policy always)
 # The UNPINNED image URL: passed as --image-url with NO --image-sha256, so the
 # agent computes the digest itself and the CP registers the URL -> digest map.
-IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Noble minimal cloudimg
+IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Resolute (26.04) minimal cloudimg
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-600}"             # seconds for vm create -> running (incl. cold image fetch)
 # The second create blocks THROUGH the peer pull; give it room for one or two 5s

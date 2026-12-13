@@ -16,7 +16,7 @@ and recreate VMs from snapshots, see the [Snapshots guide](snapshots.md).
 
 ```bash
 otherix vm create web-1 \
-  --image-url https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-arm64.img \
+  --image-url https://cloud-images.ubuntu.com/minimal/releases/resolute/release/ubuntu-26.04-minimal-cloudimg-arm64.img \
   --arch arm64 \
   --vcpus 2 --memory-mib 2048 \
   --wait
@@ -67,7 +67,7 @@ pins placement to exactly that node.
     `--image-url`, later unpinned creates of the same URL reuse the
     cached image and do **not** re-download. If the URL is a rolling tag
     whose content was republished (for example a
-    `noble-minimal-cloudimg-arm64.img` that upstream rebuilt), the new
+    `resolute-minimal-cloudimg-arm64.img` that upstream rebuilt), the new
     VM silently boots the previously-cached image, not the current one.
 
     To always boot the current content of a mutable URL, pass

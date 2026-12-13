@@ -8,7 +8,7 @@
 #   OTHERIX_NETWORK_SUBNET  CIDR                (default: 10.88.0.0/24)
 #   OTHERIX_VM_NAME         name                (default: demo)
 #   OTHERIX_VM_USER         login user          (default: otherix)
-#   OTHERIX_VM_IMAGE_URL    cloud image URL     (default: Ubuntu 24.04 server cloudimg for the host arch)
+#   OTHERIX_VM_IMAGE_URL    cloud image URL     (default: Ubuntu 26.04 minimal cloudimg for the host arch)
 set -eu
 
 VERSION="${OTHERIX_VERSION:-latest}"
@@ -93,7 +93,7 @@ otx() { otherix --cluster "$CLUSTER_NAME" "$@"; }
 
 default_image_url() {
 	[ -n "${OTHERIX_VM_IMAGE_URL:-}" ] && { echo "$OTHERIX_VM_IMAGE_URL"; return; }
-	echo "https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-$(arch).img"
+	echo "https://cloud-images.ubuntu.com/minimal/releases/resolute/release/ubuntu-26.04-minimal-cloudimg-$(arch).img"
 }
 
 # ---- 1. preflight -------------------------------------------------------

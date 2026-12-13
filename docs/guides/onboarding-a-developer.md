@@ -66,7 +66,7 @@ cloud image is identical to the [Quickstart](../get-started/quickstart.md#4-crea
 
 ```bash
 otherix vm create my-first-vm \
-  --image-url https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-amd64.img \
+  --image-url https://cloud-images.ubuntu.com/minimal/releases/resolute/release/ubuntu-26.04-minimal-cloudimg-amd64.img \
   --arch amd64 \
   --vcpus 2 \
   --memory-mib 2048 \

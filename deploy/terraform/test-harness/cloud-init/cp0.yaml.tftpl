@@ -29,7 +29,7 @@ runcmd:
     # the instance type still installs the right artifact.
     ARCH="$(dpkg --print-architecture)"
 
-    # AWS CLI v2: the awscli apt package was dropped from Ubuntu 24.04, so
+    # AWS CLI v2: Ubuntu dropped the awscli apt package in 24.04, so
     # install it explicitly before any aws use. uname -m (aarch64/x86_64)
     # matches the official installer archive name.
     if ! command -v aws >/dev/null 2>&1; then

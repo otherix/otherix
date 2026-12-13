@@ -13,13 +13,13 @@
 #
 # The proof, on a SINGLE node so LRU is unambiguous:
 #   1. SIZE the dev ceiling. max_bytes is set in dev/config/agent-macos.yaml to
-#      650 MiB, between the two test cloud images: the ~586 MiB server image fits
-#      alone, but the ~217 MiB minimal image PLUS the server image do not. So
-#      caching the second image must evict the first.
+#      650 MiB, between one and two test cloud images: each ~370 MiB minimal
+#      image (the current release and the pinned GA build, distinct digests) fits alone, but
+#      the two together do not. So caching the second image must evict the first.
 #   2. Create VM-A from image A (the minimal cloudimg, digest SA). A is created
 #      FIRST, so its cached blob has the OLDER mtime and is the eviction victim.
 #      Assert: the node holds SA in its image cache tier.
-#   3. Create VM-B from image B (the server cloudimg, digest SB) on the SAME node.
+#   3. Create VM-B from image B (the pinned GA minimal cloudimg, digest SB) on the SAME node.
 #      B is created SECOND (warmer mtime) and its Put fires the eviction nudge.
 #      Assert: the agent logs an "image cache eviction pass" with evicted>=1, the
 #      node NO LONGER holds SA, and it STILL holds SB (the coldest went, the warm
@@ -58,11 +58,12 @@ NODE="node-1"                                 # all creates land here so LRU is 
 VMA="${VMA:-img-evict-a}"                      # first create: image A (victim of eviction)
 VMB="${VMB:-img-evict-b}"                      # second create: image B (survives; its Put nudges the sweeper)
 VMA2="${VMA2:-img-evict-a2}"                   # recreate from image A after eviction (re-fetch from source)
-# Image A is the SMALLER minimal cloudimg (~217 MiB), image B the LARGER server
-# cloudimg (~586 MiB). The dev ceiling (650 MiB) is set so B fits alone but A+B
-# does not, and evicting A alone (the coldest) restores the cap with B intact.
-IMAGE_A="${IMAGE_A:-${SMOKE_IMAGE_URL}}"        # minimal cloudimg (host arch)
-IMAGE_B="${IMAGE_B:-https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-${SMOKE_ARCH}.img}"
+# Image A is the current release minimal cloudimg, image B the pinned 26.04 GA
+# build (a distinct digest; Ubuntu keeps GA builds for years), ~370-410 MiB each. The dev ceiling (650 MiB) is set so
+# B fits alone but A+B does not, and evicting A alone (the coldest) restores the
+# cap with B intact.
+IMAGE_A="${IMAGE_A:-${SMOKE_IMAGE_URL}}"        # release minimal cloudimg (host arch)
+IMAGE_B="${IMAGE_B:-https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20260421/ubuntu-26.04-minimal-cloudimg-${SMOKE_ARCH}.img}"
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-900}"              # seconds for a create -> running (incl. cold image fetch)
 GUEST_WAIT="${GUEST_WAIT:-720}"               # seconds to wait for a guest boot sentinel (TCG is slow)

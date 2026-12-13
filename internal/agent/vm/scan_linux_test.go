@@ -20,7 +20,7 @@ import (
 // a real Linux statfs. Linux-only because the !linux build tag of
 // pathFilesystemStats returns an explicit error — there is no portable
 // filesystem-stats syscall the agent could fall back to. Skipped on
-// macOS dev hosts via //go:build linux; runs in CI ubuntu-24.04 and on
+// macOS dev hosts via //go:build linux; runs in CI ubuntu-26.04 and on
 // any Linux host.
 func TestManager_ScanPool_HappyPath(t *testing.T) {
 	cfg, poolRoot, poolName := newTestConfig(t)

@@ -81,9 +81,9 @@ SUBNET="10.91.0.0/24"              # unlikely to clash with the dev stack
 VM_A="vm-ssh-a"                    # operator + external + revoke target
 VM_B="vm-ssh-b"                    # incremental add-vm target
 SUFFIX="ssh.otherix.local"         # cluster DNS suffix for <vm>.<suffix>
-LOGIN="ubuntu"                     # default user in the Noble minimal cloudimg
+LOGIN="ubuntu"                     # default user in the Resolute (26.04) minimal cloudimg
 
-IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Noble minimal cloudimg
+IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Resolute (26.04) minimal cloudimg
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-600}"  # seconds for vm create -> running (incl. cold image fetch)
 NET_WAIT="${NET_WAIT:-180}"        # seconds to wait for the overlay to reconcile ready

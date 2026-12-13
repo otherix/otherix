@@ -64,7 +64,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib.sh"
 OTX="${OTX:-./bin/otherix}"
 NODE1="node-1"
 VM="${VM_NAME:-vmcr-smoke}"                   # the single VM; delete-firsted
-IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Noble minimal cloudimg
+IMAGE_URL="${IMAGE_URL:-${SMOKE_IMAGE_URL}}"  # default: host-arch Resolute (26.04) minimal cloudimg
 ARCH="${ARCH:-${SMOKE_ARCH}}"
 CREATE_WAIT="${CREATE_WAIT:-600}"             # seconds for vm create -> running (incl. cold image fetch)
 PHASE_WAIT="${PHASE_WAIT:-90}"                # seconds for a CP-projected status.phase
