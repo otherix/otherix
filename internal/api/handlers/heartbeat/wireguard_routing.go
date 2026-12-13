@@ -39,6 +39,10 @@ type routingNode struct {
 //     would deadlock a cold start (the gateway would never accept the very handshake
 //     that would add the peer to EstablishedPeers). The endpoint is learned by
 //     roaming from the peer's inbound handshake;
+//   - when self is public and the peer is a gateway with no endpoint (a standalone
+//     gateway bootstrapped without a WireGuard endpoint): an endpoint-less direct
+//     entry, learned by roaming from the gateway's own handshake - the gateway is
+//     the relay hub, so it cannot itself be relayed;
 //   - for any other NAT'd peer: the peer's overlay /32 merged into the relaying
 //     gateway's AllowedIPs (the lowest-UUID gateway both self and the peer
 //     currently reach). When no such gateway exists the peer is omitted - a route
@@ -65,6 +69,10 @@ func computeWireGuardRouting(self routingNode, peers []routingNode) ([]declaredW
 			// so the gateway can accept the peer's inbound handshake (WireGuard drops a
 			// handshake from an unconfigured peer). Unconditional - gating on an existing
 			// handshake would deadlock a cold start. The endpoint is learned by roaming.
+			entries[p.NodeID] = directEntry(p, "")
+		case p.IsGateway && self.Endpoint != "": // an endpoint-less gateway, seen from a public node:
+			// the gateway dials self (it holds self's endpoint), so declare it endpoint-less
+			// and learn its endpoint by roaming. It cannot be relayed (it is the hub).
 			entries[p.NodeID] = directEntry(p, "")
 		default: // NAT'd peer relayed through a gateway
 			relayed = append(relayed, p)

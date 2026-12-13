@@ -145,3 +145,48 @@ func TestRouting_EmptyIntersectionOmits(t *testing.T) {
 		t.Errorf("omitted node-ids mismatch (-want +got):\n%s", diff)
 	}
 }
+
+// A gateway that advertises no WireGuard endpoint (a standalone gateway
+// bootstrapped without --wireguard-advertised-endpoint) can still dial every
+// public node, so a public node must declare it endpoint-less and learn its
+// endpoint by roaming from the gateway's handshake. Relaying it instead is
+// impossible (it is the hub) and omitting it cuts the gateway off from every
+// guest it serves. A NAT'd node can neither dial it nor be dialed by it, so it
+// keeps relaying (or omitting) as before.
+func TestRouting_EndpointlessGateway(t *testing.T) {
+	gw := routingNode{NodeID: id(5), PublicKey: "g5", OverlayIP: ip("10.0.0.5"), IsGateway: true}
+	tests := []struct {
+		name       string
+		self       routingNode
+		wantDirect bool
+	}{
+		{
+			name:       "public node declares it endpoint-less",
+			self:       routingNode{NodeID: id(1), OverlayIP: ip("10.0.0.1"), Endpoint: "1.1.1.1:51820"},
+			wantDirect: true,
+		},
+		{
+			name:       "NAT'd node does not",
+			self:       routingNode{NodeID: id(1), OverlayIP: ip("10.0.0.1")},
+			wantDirect: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, omitted := computeWireGuardRouting(tt.self, []routingNode{gw})
+			e := findPeer(out, "g5")
+			if !tt.wantDirect {
+				if e != nil {
+					t.Errorf("NAT'd self got a direct entry for the endpoint-less gateway: %+v", out)
+				}
+				return
+			}
+			if len(omitted) != 0 {
+				t.Errorf("public self omitted the endpoint-less gateway: %v", omitted)
+			}
+			if e == nil || e.Endpoint != "" || !hasAllowed(e, "10.0.0.5/32") {
+				t.Errorf("want endpoint-less 10.0.0.5/32 entry for the gateway, got %+v", out)
+			}
+		})
+	}
+}
