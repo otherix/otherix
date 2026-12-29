@@ -30,3 +30,12 @@ output-options:
     - SPICE
     - SHA
     - CSR
+  # Keep ",omitempty" on optional nullable fields. Since v2.9 oapi-codegen
+  # drops it for them (a nil pointer then encodes as an explicit null). Every
+  # consumer decodes into these same pointer types, where null and an absent
+  # key are both nil, so the default only changes the bytes on the wire; this
+  # keeps the wire stable across a rolling CP/agent upgrade.
+  struct-tags:
+    tags:
+      - name: json
+        template: '{{.FieldName}}{{if or .OmitEmpty .IsOptional}},omitempty{{end}}{{if .OmitZero}},omitzero{{end}}'

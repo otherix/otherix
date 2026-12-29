@@ -162,7 +162,7 @@ func TestStartOutgoingHandlerUnknownVM(t *testing.T) {
 
 	body, _ := json.Marshal(agentapi.MigrationOutgoingRequest{
 		MigrationID:        uuid.New(),
-		Mode:               agentapi.Offline,
+		Mode:               agentapi.MigrationOutgoingRequestModeOffline,
 		TargetEndpoint:     "10.0.0.2:49152",
 		TargetNodeIdentity: strptr("node-dst.agents.otherix.local"),
 		AuthToken:          "tok",
@@ -186,7 +186,7 @@ func TestStartOutgoingHandlerMissingTargetIdentity(t *testing.T) {
 
 	body, _ := json.Marshal(agentapi.MigrationOutgoingRequest{
 		MigrationID:    uuid.New(),
-		Mode:           agentapi.Offline,
+		Mode:           agentapi.MigrationOutgoingRequestModeOffline,
 		TargetEndpoint: "10.0.0.2:49152",
 		AuthToken:      "tok",
 	})
@@ -318,7 +318,7 @@ func TestStartIncomingResponseThreadsNbdEndpoint(t *testing.T) {
 func TestStartOutgoingRequestThreadsNbdEndpoint(t *testing.T) {
 	body, _ := json.Marshal(agentapi.MigrationOutgoingRequest{
 		MigrationID:        uuid.New(),
-		Mode:               agentapi.Live,
+		Mode:               agentapi.MigrationOutgoingRequestModeLive,
 		TargetEndpoint:     "10.0.0.2:49152",
 		NbdEndpoint:        strptr("h:49153"),
 		TargetNodeIdentity: strptr("node-dst.agents.otherix.local"),
